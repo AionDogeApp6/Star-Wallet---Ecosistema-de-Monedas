@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Star Wallet & Ecosistema de Monedas</title>
+  <!-- Tesseract.js para OCR en el navegador -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- Firebase Compat SDKs (Opcional: si no configuras tus llaves, funciona en Modo Demo Local) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #101522;
+      --card-2: #161d2f;
+      --border: #232f4b;
+      --text: #f3f6ff;
+      --muted: #8ea0c6;
+      --gold: #f5b942;
+      --gold-glow: rgba(245, 185, 66, 0.25);
+      --green: #1fd18b;
+      --red: #ff5468;
+      --blue: #4c9aff;
+      --brz: #cd7f32;
+      --plt: #c0c8d8;
+      --oro: #f5b942;
+      --dmd: #4be8ff;
+      --ptm: #e5e4e2;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      background: radial-gradient(circle at top, #121a30 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(7, 9, 15, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand svg { width: 32px; height: 32px; filter: drop-shadow(0 0 8px var(--gold-glow)); }
+    .brand h1 { font-size: 1.05rem; letter-spacing: 0.5px; color: var(--gold); }
+    .brand span { display: block; font-size: 0.7rem; color: var(--muted); }
+    .mode-pill {
+      font-size: 0.68rem; font-weight: 700; padding: 4px 10px; border-radius: 99px;
+      border: 1px solid var(--gold); color: var(--gold); background: rgba(245,185,66,0.1);
+    }
+
+    .container { max-width: 980px; margin: 0 auto; padding: 14px; }
+    .hidden { display: none !important; }
+
+    .card {
+      background: linear-gradient(180deg, var(--card-2), var(--card));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    .card h2 { font-size: 1.05rem; margin-bottom: 10px; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+    .card h3 { font-size: 0.92rem; margin-bottom: 8px; color: var(--text); }
+
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%; background: #090d16; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 12px; font-size: 0.95rem; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-glow); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; border: none; border-radius: 10px; padding: 12px;
+      font-size: 0.95rem; font-weight: 700; cursor: pointer; margin-top: 12px;
+      transition: transform 0.1s ease, opacity 0.2s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-gold { background: linear-gradient(135deg, #f5b942, #d98d16); color: #111; }
+    .btn-blue { background: linear-gradient(135deg, #4c9aff, #2b6cb0); color: #fff; }
+    .btn-green { background: linear-gradient(135deg, #1fd18b, #0e9f6e); color: #051b12; }
+    .btn-red { background: rgba(255,84,104,0.16); color: var(--red); border: 1px solid var(--red); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-sm { padding: 7px 10px; font-size: 0.8rem; margin-top: 0; width: auto; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+
+    .balance-hero {
+      text-align: center;
+      padding: 20px 14px;
+      background: radial-gradient(circle at top, rgba(245,185,66,0.16), transparent 70%), var(--card);
+      border: 1px solid rgba(245,185,66,0.35);
+    }
+    .balance-hero .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .balance-hero .total { font-size: 2.2rem; font-weight: 800; color: var(--gold); margin: 4px 0; }
+    .balance-hero .sub { font-size: 0.8rem; color: var(--green); }
+
+    .coins-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .coin-card {
+      background: #0b101b; border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px; text-align: center; cursor: pointer; transition: border-color 0.2s;
+    }
+    .coin-card:hover { border-color: var(--gold); }
+    .coin-card svg { width: 88px; height: 88px; margin: 0 auto 6px; display: block; }
+    .coin-card .name { font-size: 0.86rem; font-weight: 700; }
+    .coin-card .qty { font-size: 1.15rem; font-weight: 800; color: var(--gold); margin: 2px 0; }
+    .coin-card .rate { font-size: 0.72rem; color: var(--muted); }
+
+    .list-item {
+      background: #0a0e18; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 8px; font-size: 0.84rem;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .hash-text {
+      font-family: monospace; font-size: 0.7rem; color: #7ce8ff;
+      word-break: break-all; background: #05080f; padding: 6px 8px; border-radius: 8px; margin-top: 6px;
+    }
+
+    .badge {
+      font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+      display: inline-block;
+    }
+    .b-ok { background: rgba(31,209,139,0.16); color: var(--green); }
+    .b-wait { background: rgba(245,185,66,0.16); color: var(--gold); }
+    .b-err { background: rgba(255,84,104,0.16); color: var(--red); }
+
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      background: rgba(7,9,15,0.96); border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; padding: 8px 4px;
+      backdrop-filter: blur(10px);
+    }
+    nav.bottom-nav button {
+      background: none; border: none; color: var(--muted); font-size: 0.72rem;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 4px 10px; border-radius: 10px; cursor: pointer;
+    }
+    nav.bottom-nav button.active { color: var(--gold); background: rgba(245,185,66,0.1); }
+    nav.bottom-nav button .ico { font-size: 1.15rem; }
+
+    #toast {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+      background: #141c2e; border: 1px solid var(--gold); color: var(--text);
+      padding: 10px 16px; border-radius: 12px; font-size: 0.85rem; font-weight: 600;
+      z-index: 100; box-shadow: 0 10px 30px rgba(0,0,0,0.6); max-width: 92vw; text-align: center;
+    }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 90;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal {
+      background: var(--card-2); border: 1px solid var(--gold); border-radius: 16px;
+      max-width: 440px; width: 100%; max-height: 88vh; overflow-y: auto; padding: 18px;
+    }
+    #ocrCanvasPreview {
+      max-width: 100%; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 100 100" aria-label="Logo Star">
+      <circle cx="50" cy="50" r="46" fill="#0d1322" stroke="#f5b942" stroke-width="4"/>
+      <path d="M58 20 A30 30 0 1 0 58 80 A23 23 0 1 1 58 20 Z" fill="#f5b942"/>
+      <polygon points="58,36 62,46 73,46 64,53 67,63 58,57 49,63 52,53 43,46 54,46" fill="#fff7d6"/>
+    </svg>
+    <div>
+      <h1>STAR WALLET</h1>
+      <span>star.aiondoge@gmail.com</span>
+    </div>
+  </div>
+  <div id="modeBadge" class="mode-pill">MODO DEMO</div>
+</header>
+
+<div id="toast" class="hidden"></div>
+
+<!-- PANTALLA DE AUTENTICACIÓN -->
+<main id="authScreen" class="container">
+  <div class="card" style="max-width:460px; margin: 20px auto;">
+    <h2 style="justify-content:center;">Acceso a Billetera Star</h2>
+    <div class="row" style="margin-bottom:8px;">
+      <button class="btn btn-gold btn-sm" style="width:100%;" onclick="toggleAuthTab('login')">Iniciar Sesión</button>
+      <button class="btn btn-ghost btn-sm" style="width:100%;" onclick="toggleAuthTab('register')">Crear Cuenta</button>
+    </div>
+
+    <!-- LOGIN -->
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <label>Correo electrónico</label>
+      <input type="email" id="loginEmail" placeholder="tu@correo.com" required />
+      <label>Contraseña</label>
+      <input type="password" id="loginPass" placeholder="••••••••" required />
+      <button type="submit" class="btn btn-gold">Entrar a mi Billetera</button>
+      <button type="button" class="btn btn-ghost" onclick="toggleAuthTab('recover')">¿Olvidaste tu contraseña?</button>
+    </form>
+
+    <!-- REGISTRO -->
+    <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+      <div class="row">
+        <div>
+          <label>Nombre</label>
+          <input type="text" id="regNombre" placeholder="Ej. Nervis" required />
+        </div>
+        <div>
+          <label>Apellido</label>
+          <input type="text" id="regApellido" placeholder="Ej. Tovar" required />
+        </div>
+      </div>
+      <label>Seudónimo (Opcional)</label>
+      <input type="text" id="regAlias" placeholder="Ej. AionDoge" />
+      <label>Teléfono (para recuperación / P2P)</label>
+      <input type="tel" id="regPhone" placeholder="04141234567" required />
+      <label>Correo electrónico</label>
+      <input type="email" id="regEmail" placeholder="correo@ejemplo.com" required />
+      <label>Contraseña</label>
+      <input type="password" id="regPass" minlength="6" placeholder="Mínimo 6 caracteres" required />
+      <button type="submit" class="btn btn-green">Crear Billetera Star</button>
+    </form>
+
+    <!-- RECUPERAR -->
+    <form id="recoverForm" class="hidden" onsubmit="handleRecover(event)">
+      <label>Correo o número de teléfono registrado</label>
+      <input type="text" id="recInput" placeholder="correo@ejemplo.com o 0414..." required />
+      <button type="submit" class="btn btn-blue">Enviar recuperación</button>
+      <button type="button" class="btn btn-ghost" onclick="toggleAuthTab('login')">Volver</button>
+    </form>
+
+    <div style="margin-top:14px; font-size:0.75rem; color:var(--muted); text-align:center;">
+      Tip Admin: inicia sesión o regístrate con <strong>star.aiondoge@gmail.com</strong> para abrir el Panel de Tesorería (21M por mineral).
+    </div>
+  </div>
+</main>
+
+<!-- APLICACIÓN PRINCIPAL -->
+<main id="appScreen" class="container hidden">
+
+  <!-- TAB: BILLETERA -->
+  <section id="tab-wallet">
+    <div class="card balance-hero">
+      <div class="label">Valor Total Estimado</div>
+      <div class="total" id="totalBs">0.00 Bs</div>
+      <div class="sub" id="userGreeting">Cargando...</div>
+    </div>
+
+    <div class="card">
+      <h2>Tus Monedas Star (Toca para ver Hash y Serie)</h2>
+      <div class="coins-grid" id="coinsGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>Historial Reciente</h2>
+      <div id="txHistory"></div>
+    </div>
+  </section>
+
+  <!-- TAB: TRANSFERIR P2P -->
+  <section id="tab-p2p" class="hidden">
+    <div class="card">
+      <h2>Transferencia P2P de Monedas Star</h2>
+      <form onsubmit="handleTransfer(event)">
+        <label>Destinatario (Correo, Teléfono o Seudónimo)</label>
+        <input type="text" id="p2pTo" placeholder="ej: usuario@gmail.com o 0414..." required />
+        <div class="row">
+          <div>
+            <label>Tipo de Moneda</label>
+            <select id="p2pCoin">
+              <option value="BRZ">Star Bronce (BRZ)</option>
+              <option value="PLT">Star Plata (PLT)</option>
+              <option value="ORO">Star Oro (ORO)</option>
+              <option value="DMD">Star Diamante (DMD)</option>
+              <option value="PTM">Star Platinum (PTM)</option>
+            </select>
+          </div>
+          <div>
+            <label>Cantidad</label>
+            <input type="number" id="p2pQty" min="1" value="1" required />
+          </div>
+        </div>
+        <label>Nota / Concepto (Opcional)</label>
+        <input type="text" id="p2pNote" placeholder="Pago de juego, compra P2P..." />
+        <button type="submit" class="btn btn-gold">Enviar Monedas</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Conector de Juegos (StarPay API)</h2>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
+        Prueba cómo tus juegos (<strong>Bingo Web, Ludo23, Dominó Web</strong>) cobran entradas usando tu billetera:
+      </p>
+      <div class="row">
+        <button class="btn btn-blue" onclick="StarPay.demoBet('Ludo23', 'BRZ', 1)">Simular Entrada Ludo23 (1 BRZ)</button>
+        <button class="btn btn-green" onclick="StarPay.demoWin('Bingo Web', 'BRZ', 2)">Simular Premio Bingo (2 BRZ)</button>
+      </div>
+    </div>
+  </section>
+
+ <!-- TAB: OCR Y COMPRAS -->
+  <section id="tab-ocr" class="hidden">
+    <div class="card">
+      <h2>Comprar Monedas / Verificar Pago (OCR)</h2>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
+        Sube tu captura de Pago Móvil o transferencia a <strong>star.aiondoge@gmail.com</strong> (o a un vendedor P2P). El motor Tesseract.js leerá el comprobante y bloqueará referencias duplicadas.
+      </p>
+      <div class="row">
+        <div>
+          <label>Moneda a comprar</label>
+          <select id="ocrCoin">
+            <option value="BRZ">Star Bronce</option>
+            <option value="PLT">Star Plata</option>
+            <option value="ORO">Star Oro</option>
+            <option value="DMD">Star Diamante</option>
+            <option value="PTM">Star Platinum</option>
+          </select>
+        </div>
+        <div>
+          <label>Cantidad solicitada</label>
+          <input type="number" id="ocrQty" min="1" value="1" />
+        </div>
+      </div>
+
+      <label>Captura del comprobante bancario</label>
+      <input type="file" id="ocrFile" accept="image/*" onchange="runOCR(event)" />
+      <canvas id="ocrCanvasPreview" class="hidden"></canvas>
+      <div id="ocrStatus" style="font-size:0.82rem; color:var(--gold); margin-top:8px;"></div>
+
+      <form onsubmit="submitOcrRequest(event)" style="margin-top:8px;">
+        <div class="row">
+          <div>
+            <label>Referencia extraída / verificada</label>
+            <input type="text" id="ocrRef" placeholder="Ej: 4839201" required />
+          </div>
+          <div>
+            <label>Monto en Bs detectado</label>
+            <input type="number" step="0.01" id="ocrAmount" placeholder="Ej: 100.00" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-gold">Enviar Comprobante a Verificación</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Mis Solicitudes OCR</h2>
+      <div id="myOcrList"></div>
+    </div>
+  </section>
+
+  <!-- TAB: TESORERÍA ADMIN -->
+  <section id="tab-admin" class="hidden">
+    <div class="card">
+      <h2>Tesorería Star (Solo Admin)</h2>
+      <p style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">
+        Propietario: <strong>star.aiondoge@gmail.com</strong>. Emisión perezosa de 21,000,000 por cada mineral con Hash SHA-256 único.
+      </p>
+      <div id="treasuryStats"></div>
+    </div>
+
+    <div class="card">
+      <h2>Ajustar Tasas en Bs (Oferta y Demanda)</h2>
+      <div id="ratesEditor"></div>
+      <button class="btn btn-gold" onclick="saveRates()">Actualizar Precios en Vivo</button>
+    </div>
+
+    <div class="card">
+      <h2>Emitir / Regalar Monedas</h2>
+      <form onsubmit="adminMint(event)">
+        <label>Correo del destinatario</label>
+        <input type="email" id="mintTo" placeholder="usuario@correo.com" required />
+        <div class="row">
+          <div>
+            <label>Mineral</label>
+            <select id="mintCoin">
+              <option value="BRZ">Star Bronce</option>
+              <option value="PLT">Star Plata</option>
+              <option value="ORO">Star Oro</option>
+              <option value="DMD">Star Diamante</option>
+              <option value="PTM">Star Platinum</option>
+            </select>
+          </div>
+          <div>
+            <label>Cantidad a emitir</label>
+            <input type="number" id="mintQty" min="1" max="10000" value="1" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-green">Emitir con Hash Único</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Cola de Comprobantes OCR Pendientes</h2>
+      <div id="adminOcrQueue"></div>
+    </div>
+  </section>
+
+  <!-- TAB: PERFIL -->
+  <section id="tab-profile" class="hidden">
+    <div class="card">
+      <h2>Mi Perfil Star</h2>
+      <div id="profileDetails" style="font-size:0.9rem; line-height:1.7;"></div>
+      <button class="btn btn-red" onclick="handleLogout()">Cerrar Sesión</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- MODAL INSPECTOR DE MONEDA -->
+<div id="coinModal" class="modal-bg hidden" onclick="if(event.target===this) closeCoinModal()">
+  <div class="modal">
+    <h2 id="modalCoinTitle">Moneda Star</h2>
+    <div id="modalCoinSvg" style="text-align:center; margin:10px 0;"></div>
+    <div id="modalCoinUnits" style="max-height:240px; overflow-y:auto;"></div>
+    <button class="btn btn-ghost" onclick="closeCoinModal()">Cerrar</button>
+  </div>
+</div>
+
+<!-- NAVEGACIÓN INFERIOR -->
+<nav id="bottomNav" class="bottom-nav hidden">
+  <button class="active" onclick="switchTab('wallet', this)"><span class="ico">💎</span>Billetera</button>
+  <button onclick="switchTab('p2p', this)"><span class="ico">🔁</span>P2P / Juegos</button>
+  <button onclick="switchTab('ocr', this)"><span class="ico">📷</span>OCR Pago</button>
+  <button id="navAdminBtn" class="hidden" onclick="switchTab('admin', this)"><span class="ico">👑</span>Tesorería</button>
+  <button onclick="switchTab('profile', this)"><span class="ico">👤</span>Perfil</button>
+</nav>
+
+<script>
+/* =====================================================================
+   1. CONFIGURACIÓN FIREBASE (Reemplaza con tus llaves reales de Firebase)
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+
+const ADMIN_EMAIL = "star.aiondoge@gmail.com";
+const MAX_SUPPLY = 21000000;
+const COIN_META = {
+  BRZ: { code: "BRZ", name: "Star Bronce", baseRate: 10, color: "#cd7f32", glow: "#ffae5c" },
+  PLT: { code: "PLT", name: "Star Plata", baseRate: 50, color: "#b8c4d9", glow: "#eef4ff" },
+  ORO: { code: "ORO", name: "Star Oro", baseRate: 100, color: "#f5b942", glow: "#fff099" },
+  DMD: { code: "DMD", name: "Star Diamante", baseRate: 500, color: "#32d5f5", glow: "#c2f9ff" },
+  PTM: { code: "PTM", name: "Star Platinum", baseRate: 1000, color: "#e5e4e2", glow: "#ffffff" }
+};
+
+let useFirebase = false;
+let fbAuth = null, fbDb = null;
+let currentUser = null;
+
+try {
+  if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL && window.firebase) {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    fbAuth = firebase.auth();
+    fbDb = firebase.database();
+    useFirebase = true;
+    document.getElementById("modeBadge").textContent = "FIREBASE LIVE";
+  }
+} catch (e) {
+  console.warn("Firebase no configurado, usando Modo Demo Local:", e);
+}
+
+/* =====================================================================
+   2. CAPA DE PERSISTENCIA (LocalStorage por defecto / Firebase listo)
+   ===================================================================== */
+const DB_KEY = "star_wallet_ecosystem_v1";
+
+function loadLocalDB() {
+  const raw = localStorage.getItem(DB_KEY);
+  if (raw) return JSON.parse(raw);
+  const initial = {
+    rates: { BRZ: 10, PLT: 50, ORO: 100, DMD: 500, PTM: 1000 },
+    minted: { BRZ: 0, PLT: 0, ORO: 0, DMD: 0, PTM: 0 },
+    users: {},
+    coins: {}, // hash -> { hash, code, serial, owner, createdAt }
+    txs: [],
+    ocr: [],
+    usedRefs: {}
+  };
+  saveLocalDB(initial);
+  return initial;
+}
+function saveLocalDB(db) {
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  if (useFirebase && fbDb) {
+    fbDb.ref("star_ecosystem").set(db).catch(err => console.error(err));
+  }
+}
+
+/* =====================================================================
+   3. GENERADOR CRIPTOGRÁFICO SHA-256 Y EMISIÓN PEREZOSA
+   ===================================================================== */
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function mintCoins(ownerEmail, code, qty, reason = "Emisión Tesorería") {
+  const db = loadLocalDB();
+  qty = parseInt(qty, 10);
+  if (!COIN_META[code] || qty <= 0) throw new Error("Datos inválidos");
+  if (db.minted[code] + qty > MAX_SUPPLY) throw new Error("Stock de 21,000,000 agotado");
+
+  const hashes = [];
+  for (let i = 0; i < qty; i++) {
+    db.minted[code] += 1;
+    const serial = `${code}-${String(db.minted[code]).padStart(8, "0")}`;
+    const ts = Date.now();
+    const hash = await sha256(`${code}|${serial}|${ts}|${ownerEmail}|STAR_GENESIS_2026`);
+    db.coins[hash] = { hash, code, serial, owner: ownerEmail, createdAt: ts };
+    hashes.push(hash);
+  }
+
+  db.txs.unshift({
+    id: "TX-" + Date.now(),
+    type: "EMISION",
+    from: ADMIN_EMAIL,
+    to: ownerEmail,
+    code, qty, note: reason,
+    ts: Date.now()
+  });
+
+  saveLocalDB(db);
+  return hashes;
+}
+
+function getCoinSVG(code, serial = "", valueBs = 0) {
+  const m = COIN_META[code];
+  const gradId = `g_${code}_${Math.floor(Math.random()*99999)}`;
+  return `
+    <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="${gradId}" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="${m.glow}"/>
+          <stop offset="55%" stop-color="${m.color}"/>
+          <stop offset="100%" stop-color="#1b1f2c"/>
+        </radialGradient>
+      </defs>
+      <circle cx="60" cy="60" r="56" fill="url(#${gradId})" stroke="#0b0f19" stroke-width="3"/>
+      <circle cx="60" cy="60" r="46" fill="#0d1322" stroke="${m.glow}" stroke-width="2" stroke-dasharray="4 3"/>
+      <!-- Luna creciente -->
+      <path d="M68 30 A28 28 0 1 0 68 88 A21 21 0 1 1 68 30 Z" fill="${m.color}"/>
+      <!-- Estrella central -->
+      <polygon points="69,46 73,55 83,55 75,61 78,70 69,65 60,70 63,61 55,55 65,55" fill="${m.glow}"/>
+      <text x="60" y="99" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">${code} · ${valueBs} Bs</text>
+      ${serial ? `<text x="60" y="21" text-anchor="middle" font-size="6.5" fill="${m.glow}">${serial}</text>` : ""}
+    </svg>`;
+}
+
+/* =====================================================================
+   4. UTILIDADES UI Y AUTENTICACIÓN
+   ===================================================================== */
+function toast(msg, isErr = false) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.borderColor = isErr ? "var(--red)" : "var(--gold)";
+  t.classList.remove("hidden");
+  setTimeout(() => t.classList.add("hidden"), 3400);
+}
+
+function toggleAuthTab(tab) {
+  ["loginForm", "registerForm", "recoverForm"].forEach(id => document.getElementById(id).classList.add("hidden"));
+  document.getElementById(tab + "Form").classList.remove("hidden");
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const nombre = document.getElementById("regNombre").value.trim();
+  const apellido = document.getElementById("regApellido").value.trim();
+  const alias = document.getElementById("regAlias").value.trim();
+  const phone = document.getElementById("regPhone").value.trim();
+  const email = document.getElementById("regEmail").value.trim().toLowerCase();
+  const pass = document.getElementById("regPass").value;
+
+  const db = loadLocalDB();
+  if (db.users[email]) return toast("Este correo ya está registrado", true);
+
+  if (useFirebase && fbAuth) {
+    try { await fbAuth.createUserWithEmailAndPassword(email, pass); }
+    catch (err) { return toast("Firebase Auth: " + err.message, true); }
+  }
+
+  const passHash = await sha256(pass);
+  db.users[email] = { nombre, apellido, alias, phone, email, passHash, createdAt: Date.now() };
+  saveLocalDB(db);
+
+  // Bono de bienvenida en modo demo para probar la billetera
+  if (email !== ADMIN_EMAIL) {
+    await mintCoins(email, "BRZ", 2, "Bono de bienvenida Star");
+  }
+
+  loginSuccess(email);
+  toast("Billetera Star creada con éxito");
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+  const pass = document.getElementById("loginPass").value;
+  const db = loadLocalDB();
+
+  if (useFirebase && fbAuth) {
+    try { await fbAuth.signInWithEmailAndPassword(email, pass); }
+    catch (err) { return toast("Credenciales inválidas: " + err.message, true); }
+  } else {
+    if (!db.users[email]) return toast("Usuario no encontrado. Crea tu cuenta primero.", true);
+    const passHash = await sha256(pass);
+    if (db.users[email].passHash !== passHash) return toast("Contraseña incorrecta", true);
+  }
+  loginSuccess(email);
+}
+
+function handleRecover(e) {
+  e.preventDefault();
+  const input = document.getElementById("recInput").value.trim().toLowerCase();
+  if (useFirebase && fbAuth && input.includes("@")) {
+    fbAuth.sendPasswordResetEmail(input)
+      .then(() => toast("Correo de recuperación enviado"))
+      .catch(err => toast(err.message, true));
+  } else {
+    toast("Solicitud de recuperación registrada para: " + input);
+  }
+  toggleAuthTab("login");
+}
+
+function loginSuccess(email) {
+  currentUser = email;
+  sessionStorage.setItem("star_session", email);
+  document.getElementById("authScreen").classList.add("hidden");
+  document.getElementById("appScreen").classList.remove("hidden");
+  document.getElementById("bottomNav").classList.remove("hidden");
+  document.getElementById("navAdminBtn").classList.toggle("hidden", email !== ADMIN_EMAIL);
+  renderAll();
+}
+
+function handleLogout() {
+  if (useFirebase && fbAuth) fbAuth.signOut();
+  sessionStorage.removeItem("star_session");
+  currentUser = null;
+  document.getElementById("appScreen").classList.add("hidden");
+  document.getElementById("bottomNav").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll("#appScreen > section").forEach(s => s.classList.add("hidden"));
+  document.getElementById("tab-" + tab).classList.remove("hidden");
+  document.querySelectorAll("#bottomNav button").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderAll();
+}
+
+/* =====================================================================
+   5. RENDERIZADO DE BILLETERA, MODAL Y TESORERÍA
+   ===================================================================== */
+function getUserCoins(db, email) {
+  const map = { BRZ: [], PLT: [], ORO: [], DMD: [], PTM: [] };
+  Object.values(db.coins).forEach(c => {
+    if (c.owner === email && map[c.code]) map[c.code].push(c);
+  });
+  return map;
+}
+
+function renderAll() {
+  if (!currentUser) return;
+  const db = loadLocalDB();
+  const u = db.users[currentUser] || { nombre: "Admin", apellido: "Star", email: currentUser, phone: "-" };
+  const myCoins = getUserCoins(db, currentUser);
+
+  document.getElementById("userGreeting").textContent =
+    `${u.nombre} ${u.apellido}${u.alias ? ` (@${u.alias})` : ""}`;
+
+  let totalBs = 0;
+  const grid = document.getElementById("coinsGrid");
+  grid.innerHTML = "";
+  Object.keys(COIN_META).forEach(code => {
+    const qty = myCoins[code].length;
+    const rate = db.rates[code] || COIN_META[code].baseRate;
+    totalBs += qty * rate;
+    const div = document.createElement("div");
+    div.className = "coin-card";
+    div.onclick = () => openCoinModal(code);
+    div.innerHTML = `
+      ${getCoinSVG(code, "", rate)}
+      <div class="name">${COIN_META[code].name}</div>
+      <div class="qty">${qty}</div>
+      <div class="rate">${rate.toFixed(2)} Bs c/u</div>
+    `;
+    grid.appendChild(div);
+  });
+  document.getElementById("totalBs").textContent = totalBs.toLocaleString("es-VE", { minimumFractionDigits: 2 }) + " Bs";
+
+  // Historial
+  const myTxs = db.txs.filter(t => t.from === currentUser || t.to === currentUser).slice(0, 15);
+  document.getElementById("txHistory").innerHTML = myTxs.length ? myTxs.map(t => {
+    const isIn = t.to === currentUser;
+    return `<div class="list-item">
+      <div>
+        <strong>${t.type}</strong> · ${t.qty} ${t.code}<br/>
+        <span style="color:var(--muted);font-size:0.74rem;">${t.note || ""}</span>
+      </div>
+      <span class="badge ${isIn ? "b-ok" : "b-err"}">${isIn ? "+" : "-"}${t.qty} ${t.code}</span>
+    </div>`;
+  }).join("") : `<p style="font-size:0.82rem;color:var(--muted);">Sin movimientos todavía.</p>`;
+
+  // Mis OCR
+  const myOcr = db.ocr.filter(o => o.user === currentUser);
+  document.getElementById("myOcrList").innerHTML = myOcr.length ? myOcr.map(o => `
+    <div class="list-item">
+      <div><strong>Ref: ${o.ref}</strong> · ${o.amount} Bs (${o.qty} ${o.code})</div>
+      <span class="badge ${o.status === 'aprobado' ? 'b-ok' : o.status === 'rechazado' ? 'b-err' : 'b-wait'}">${o.status}</span>
+    </div>`).join("") : `<p style="font-size:0.82rem;color:var(--muted);">No has enviado comprobantes.</p>`;
+
+  // Perfil
+  document.getElementById("profileDetails").innerHTML = `
+    <div><strong>Nombre:</strong> ${u.nombre} ${u.apellido}</div>
+    <div><strong>Seudónimo:</strong> ${u.alias || "No definido"}</div>
+    <div><strong>Teléfono:</strong> ${u.phone}</div>
+    <div><strong>Correo:</strong> ${u.email}</div>
+    <div><strong>Rol:</strong> ${currentUser === ADMIN_EMAIL ? "Administrador / Tesorería Star" : "Usuario Billetera"}</div>
+  `;
+
+  if (currentUser === ADMIN_EMAIL) renderAdmin(db);
+}
+
+function openCoinModal(code) {
+  const db = loadLocalDB();
+  const units = getUserCoins(db, currentUser)[code];
+  const rate = db.rates[code];
+  document.getElementById("modalCoinTitle").textContent = `${COIN_META[code].name} (${units.length} unidades)`;
+  document.getElementById("modalCoinSvg").innerHTML = `<div style="width:130px;margin:0 auto;">${getCoinSVG(code, units[0]?.serial || "SIN STOCK", rate)}</div>`;
+  document.getElementById("modalCoinUnits").innerHTML = units.length
+    ? units.map(u => `<div class="list-item" style="display:block;">
+        <strong>Serie: ${u.serial}</strong>
+        <div class="hash-text">${u.hash}</div>
+      </div>`).join("")
+    : `<p style="font-size:0.85rem;color:var(--muted);text-align:center;">No posees unidades de ${COIN_META[code].name} actualmente.</p>`;
+  document.getElementById("coinModal").classList.remove("hidden");
+}
+function closeCoinModal() {
+  document.getElementById("coinModal").classList.add("hidden");
+}
+
+function renderAdmin(db) {
+  document.getElementById("treasuryStats").innerHTML = Object.keys(COIN_META).map(code => {
+    const minted = db.minted[code];
+    const left = MAX_SUPPLY - minted;
+    return `<div class="list-item">
+      <div><strong>${COIN_META[code].name}</strong><br/><span style="font-size:0.74rem;color:var(--muted);">Emitidas: ${minted.toLocaleString()}</span></div>
+      <div style="text-align:right;"><span class="badge b-ok">${left.toLocaleString()} disp.</span></div>
+    </div>`;
+  }).join("");
+
+  document.getElementById("ratesEditor").innerHTML = Object.keys(COIN_META).map(code => `
+    <label>${COIN_META[code].name} (Bs)</label>
+    <input type="number" step="0.01" id="rate_${code}" value="${db.rates[code]}" />
+  `).join("");
+
+  const pend = db.ocr.filter(o => o.status === "pendiente");
+  document.getElementById("adminOcrQueue").innerHTML = pend.length ? pend.map(o => `
+    <div class="list-item">
+      <div>
+        <strong>${o.user}</strong><br/>
+        Ref: <strong>${o.ref}</strong> · ${o.amount} Bs · Pide <strong>${o.qty} ${o.code}</strong>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-green btn-sm" onclick="adminDecideOcr('${o.id}', true)">Aprobar</button>
+        <button class="btn btn-red btn-sm" onclick="adminDecideOcr('${o.id}', false)">Rechazar</button>
+      </div>
+    </div>`).join("") : `<p style="font-size:0.82rem;color:var(--muted);">No hay comprobantes pendientes.</p>`;
+}
+
+function saveRates() {
+  const db = loadLocalDB();
+  Object.keys(COIN_META).forEach(code => {
+    const val = parseFloat(document.getElementById("rate_" + code).value);
+    if (val > 0) db.rates[code] = val;
+  });
+  saveLocalDB(db);
+  toast("Tasas actualizadas en tiempo real");
+  renderAll();
+}
+
+async function adminMint(e) {
+  e.preventDefault();
+  const to = document.getElementById("mintTo").value.trim().toLowerCase();
+  const code = document.getElementById("mintCoin").value;
+  const qty = parseInt(document.getElementById("mintQty").value, 10);
+  try {
+    await mintCoins(to, code, qty, "Emisión directa Admin");
+    toast(`Emitidas ${qty} ${code} para ${to}`);
+    renderAll();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function adminDecideOcr(id, approve) {
+  const db = loadLocalDB();
+  const req = db.ocr.find(o => o.id === id);
+  if (!req) return;
+  req.status = approve ? "aprobado" : "rechazado";
+  saveLocalDB(db);
+  if (approve) {
+    await mintCoins(req.user, req.code, req.qty, `Compra OCR Ref ${req.ref}`);
+    toast(`Aprobado y emitidas ${req.qty} ${req.code}`);
+  } else {
+    toast("Comprobante rechazado");
+  }
+  renderAll();
+}
+
+/* =====================================================================
+   6. TRANSFERENCIAS P2P
+   ===================================================================== */
+function findUserEmail(db, query) {
+  query = query.trim().toLowerCase();
+  if (db.users[query]) return query;
+  for (const [email, u] of Object.entries(db.users)) {
+    if (u.phone === query || (u.alias && u.alias.toLowerCase() === query)) return email;
+  }
+  return query.includes("@") ? query : null;
+}
+
+function transferAtomic(fromEmail, toEmail, code, qty, type = "P2P", note = "") {
+  const db = loadLocalDB();
+  qty = parseInt(qty, 10);
+  const owned = Object.values(db.coins).filter(c => c.owner === fromEmail && c.code === code);
+  if (owned.length < qty) throw new Error(`Saldo insuficiente de ${COIN_META[code].name}`);
+
+  for (let i = 0; i < qty; i++) {
+    db.coins[owned[i].hash].owner = toEmail;
+  }
+  db.txs.unshift({ id: "TX-" + Date.now(), type, from: fromEmail, to: toEmail, code, qty, note, ts: Date.now() });
+  saveLocalDB(db);
+}
+
+function handleTransfer(e) {
+  e.preventDefault();
+  const db = loadLocalDB();
+  const toQuery = document.getElementById("p2pTo").value;
+  const toEmail = findUserEmail(db, toQuery);
+  if (!toEmail) return toast("Destinatario no encontrado", true);
+  if (toEmail === currentUser) return toast("No puedes transferirte a ti mismo", true);
+  const code = document.getElementById("p2pCoin").value;
+  const qty = parseInt(document.getElementById("p2pQty").value, 10);
+  const note = document.getElementById("p2pNote").value.trim();
+
+  try {
+    transferAtomic(currentUser, toEmail, code, qty, "P2P", note);
+    toast(`Enviadas ${qty} ${code} a ${toEmail}`);
+    renderAll();
+  } catch (err) { toast(err.message, true); }
+}
+
+/* =====================================================================
+   7. MOTOR OCR CON TESSERACT.JS + FILTRO DE CONTRASTE
+   ===================================================================== */
+async function runOCR(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const status = document.getElementById("ocrStatus");
+  const canvas = document.getElementById("ocrCanvasPreview");
+  const ctx = canvas.getContext("2d");
+  status.textContent = "Preprocesando imagen y ejecutando OCR...";
+
+  const img = new Image();
+  img.onload = async () => {
+    canvas.width = img.width;
+    canvas.height = img.height;
+    ctx.drawImage(img, 0, 0);
+    // Escala de grises + alto contraste para mejorar lectura bancaria
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const avg = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      const v = avg > 140 ? 255 : 0;
+      d[i] = d[i+1] = d[i+2] = v;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    canvas.classList.remove("hidden");
+
+    try {
+      const { data: { text } } = await Tesseract.recognize(canvas, "spa");
+      const refMatch = text.match(/(?:ref|referencia|operaci[oó]n)[:\s#]*([0-9]{4,12})/i) || text.match(/\b([0-9]{6,10})\b/);
+      const amtMatch = text.match(/(?:bs|ves|monto)[:\s]*([0-9]+[.,][0-9]{2})/i);
+      if (refMatch) document.getElementById("ocrRef").value = refMatch[1];
+      if (amtMatch) document.getElementById("ocrAmount").value = amtMatch[1].replace(",", ".");
+      status.textContent = "Lectura completada. Verifica los datos antes de enviar.";
+    } catch (err) {
+      status.textContent = "No se pudo leer automáticamente. Ingresa la referencia manualmente.";
+    }
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+function submitOcrRequest(e) {
+  e.preventDefault();
+  const db = loadLocalDB();
+  const ref = document.getElementById("ocrRef").value.trim();
+  if (db.usedRefs[ref]) return toast("¡Alerta! Esta referencia bancaria ya fue utilizada.", true);
+
+  const req = {
+    id: "OCR-" + Date.now(),
+    user: currentUser,
+    code: document.getElementById("ocrCoin").value,
+    qty: parseInt(document.getElementById("ocrQty").value, 10),
+    ref,
+    amount: parseFloat(document.getElementById("ocrAmount").value),
+    status: "pendiente",
+    ts: Date.now()
+  };
+  db.ocr.unshift(req);
+  db.usedRefs[ref] = true;
+  saveLocalDB(db);
+  toast("Comprobante enviado a verificación de Tesorería Star");
+  document.getElementById("ocrRef").value = "";
+  document.getElementById("ocrAmount").value = "";
+  renderAll();
+}
+
+/* =====================================================================
+   8. API STARPAY PARA CONECTAR CON BINGO WEB, LUDO23 Y DOMINÓ WEB
+   ===================================================================== */
+window.StarPay = {
+  demoBet(gameName, code, qty) {
+    try {
+      transferAtomic(currentUser, ADMIN_EMAIL, code, qty, "APUESTA", `Entrada ${gameName}`);
+      toast(`Entrada pagada en ${gameName}: ${qty} ${code}`);
+      renderAll();
+    } catch (err) { toast(err.message, true); }
+  },
+  async demoWin(gameName, code, qty) {
+    await mintCoins(currentUser, code, qty, `Premio ganado en ${gameName}`);
+    toast(`¡Premio recibido de ${gameName}: +${qty} ${code}!`);
+    renderAll();
+  }
+};
+
+// Restaurar sesión si existe
+const savedSession = sessionStorage.getItem("star_session");
+if (savedSession) loginSuccess(savedSession);
+</script>
+</body>
+</html>
